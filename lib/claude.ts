@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import type { TailorResult } from '@/types'
 
-const PRANAY_RESUME = `PRANAY JOSHI
+export const PRANAY_RESUME = `PRANAY JOSHI
 pranayj675@gmail.com | +91-7678032469 | Mumbai, India | linkedin.com/in/pranay-joshi | github.com/pranay-joshi
 Senior Data Engineer | Scala & Spark | Snowflake & Databricks | Kafka & Kinesis | AWS/GCP | Fintech & Banking
 
@@ -92,7 +92,7 @@ Return ONLY valid JSON in this exact format:
 
   const message = await client.messages.create({
     model: 'claude-sonnet-4-6',
-    max_tokens: 3000,
+    max_tokens: 6000,
     messages: [{ role: 'user', content: prompt }],
   })
 

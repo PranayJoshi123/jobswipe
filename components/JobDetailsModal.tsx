@@ -333,10 +333,15 @@ export default function JobDetailsModal({ job, onClose, onApply, onSkip }: JobDe
                       {showResume ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
                     </button>
                     {showResume && (
-                      <pre className="mt-2 p-4 rounded-xl text-xs text-slate-300 overflow-auto max-h-60 font-mono leading-relaxed whitespace-pre-wrap"
-                        style={{ background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                        {tailorResult.tailoredResume}
-                      </pre>
+                      <div className="mt-2 rounded-xl overflow-auto" style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255,255,255,0.08)', maxHeight: '400px' }}>
+                        {tailorResult.tailoredResume ? (
+                          <pre className="p-4 text-xs text-slate-300 font-mono leading-relaxed whitespace-pre-wrap">
+                            {tailorResult.tailoredResume}
+                          </pre>
+                        ) : (
+                          <p className="text-xs text-slate-500 p-4 text-center">Resume preview unavailable — add ANTHROPIC_API_KEY to .env.local for AI tailoring.</p>
+                        )}
+                      </div>
                     )}
                   </div>
 

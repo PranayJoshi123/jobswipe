@@ -68,7 +68,11 @@ function JobDetailPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ jobTitle: job.title, jobDescription: job.description, requiredSkills: job.skills }),
       })
-      setTailorResult(await res.json())
+      const data = await res.json()
+      // Guard: only set if we got a real TailorResult back (not a bare error)
+      if (data.tailoredResume) {
+        setTailorResult(data)
+      }
     } finally {
       setTailoring(false)
     }
@@ -192,10 +196,18 @@ function JobDetailPanel({
               {showResume ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
             {showResume && (
-              <pre className="text-xs text-slate-400 p-3 rounded-xl overflow-auto max-h-40 font-mono whitespace-pre-wrap leading-relaxed"
-                style={{ background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                {tailorResult.tailoredResume}
-              </pre>
+              <div
+                className="rounded-xl overflow-auto"
+                style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255,255,255,0.08)', maxHeight: '320px' }}
+              >
+                {tailorResult.tailoredResume ? (
+                  <pre className="text-xs text-slate-300 p-4 font-mono whitespace-pre-wrap leading-relaxed">
+                    {tailorResult.tailoredResume}
+                  </pre>
+                ) : (
+                  <p className="text-xs text-slate-500 p-4 text-center">Resume preview unavailable — add your ANTHROPIC_API_KEY to .env.local for AI tailoring.</p>
+                )}
+              </div>
             )}
           </div>
         )}
