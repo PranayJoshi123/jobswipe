@@ -175,11 +175,11 @@ function JobDetailPanel({
               <span className="font-bold text-2xl text-violet-400">{tailorResult.matchScore}%</span>
               <div className="flex flex-col justify-center">
                 <span className="text-slate-300 font-medium">AI Match Score</span>
-                <span className="text-slate-500">{tailorResult.matchingSkills.length} skills matched</span>
+                <span className="text-slate-500">{tailorResult.matchingSkills?.length ?? 0} skills matched</span>
               </div>
             </div>
             <div className="flex flex-wrap gap-1">
-              {tailorResult.matchingSkills.slice(0, 5).map(s => (
+              {(tailorResult.matchingSkills ?? []).slice(0, 5).map(s => (
                 <span key={s} className="text-xs px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">{s}</span>
               ))}
             </div>

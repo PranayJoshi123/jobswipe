@@ -302,12 +302,12 @@ export default function JobDetailsModal({ job, onClose, onApply, onSkip }: JobDe
                     <div className="flex-1 p-3 rounded-xl" style={{ background: 'rgba(16,185,129,0.1)' }}>
                       <p className="text-xs text-emerald-400 font-semibold mb-1.5">Matching Skills</p>
                       <div className="flex flex-wrap gap-1">
-                        {tailorResult.matchingSkills.map(s => (
+                        {(tailorResult.matchingSkills ?? []).map(s => (
                           <span key={s} className="text-xs px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">{s}</span>
                         ))}
                       </div>
                     </div>
-                    {tailorResult.missingSkills.length > 0 && (
+                    {(tailorResult.missingSkills ?? []).length > 0 && (
                       <div className="flex-1 p-3 rounded-xl" style={{ background: 'rgba(239,68,68,0.1)' }}>
                         <p className="text-xs text-red-400 font-semibold mb-1.5">To Learn</p>
                         <div className="flex flex-wrap gap-1">

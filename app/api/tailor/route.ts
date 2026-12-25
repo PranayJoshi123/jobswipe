@@ -17,7 +17,13 @@ export async function POST(request: NextRequest) {
       resumeText
     )
 
-    return Response.json(result)
+    // Ensure arrays are never undefined (Claude can omit fields)
+    return Response.json({
+      ...result,
+      matchingSkills: result.matchingSkills ?? [],
+      missingSkills: result.missingSkills ?? [],
+      highlights: result.highlights ?? [],
+    })
   } catch (err) {
     return Response.json({ error: String(err) }, { status: 500 })
   }
