@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { motion, useMotionValue, useTransform, PanInfo, AnimatePresence } from 'framer-motion'
-import { CheckCircle2, XCircle, Heart, Briefcase, Loader2 } from 'lucide-react'
+import { CheckCircle2, XCircle, Info, Briefcase, Loader2 } from 'lucide-react'
 import JobCard from './JobCard'
 import type { Job } from '@/types'
 
@@ -44,7 +44,7 @@ function SwipeCard({ job, isTop, stackIndex, onSwipe }: CardProps) {
 
   return (
     <motion.div
-      className={`absolute w-full ${isTop ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'}`}
+      className={`absolute w-full h-full ${isTop ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'}`}
       style={{
         zIndex: 10 - stackIndex,
         scale: isTop ? cardScale : bgScale,
@@ -120,15 +120,8 @@ export default function SwipeStack({
 }: SwipeStackProps) {
   const [deck, setDeck] = useState<Job[]>(jobs)
 
-  // Sync when parent jobs prop changes (e.g. after collect)
-  useEffect(() => {
-    setDeck(jobs)
-  }, [jobs])
-
-  // Notify parent of current top card
-  useEffect(() => {
-    onCurrentJobChange?.(deck[0] ?? null)
-  }, [deck, onCurrentJobChange])
+  useEffect(() => { setDeck(jobs) }, [jobs])
+  useEffect(() => { onCurrentJobChange?.(deck[0] ?? null) }, [deck, onCurrentJobChange])
 
   const handleSwipe = (direction: 'left' | 'right', job: Job) => {
     setDeck(prev => prev.filter(j => j.id !== job.id))
@@ -147,22 +140,22 @@ export default function SwipeStack({
 
   return (
     <div className="relative w-full h-full flex flex-col select-none">
-      {/* Stats */}
+      {/* Stats bar */}
       <div className="flex items-center justify-between mb-3 px-1 flex-shrink-0">
         <div className="flex items-center gap-1.5 text-sm text-slate-400">
           <XCircle className="w-4 h-4 text-red-400" />
           <span className="font-semibold text-white">{skipCount}</span>
-          <span className="hidden sm:inline">skipped</span>
+          <span className="hidden sm:inline text-xs">skipped</span>
         </div>
-        <div className="text-xs text-slate-500 font-medium">{deck.length} left</div>
+        <div className="text-xs text-slate-500 font-medium">{deck.length} jobs left</div>
         <div className="flex items-center gap-1.5 text-sm text-slate-400">
-          <span className="hidden sm:inline">applied</span>
+          <span className="hidden sm:inline text-xs">applied</span>
           <span className="font-semibold text-white">{applyCount}</span>
-          <Heart className="w-4 h-4 text-emerald-400" />
+          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
         </div>
       </div>
 
-      {/* Card stack */}
+      {/* Card stack — fills all remaining space, card fills it via h-full */}
       <div className="relative flex-1 min-h-0">
         <AnimatePresence>
           {[...visible].reverse().map((job, ri) => {
@@ -180,46 +173,49 @@ export default function SwipeStack({
         </AnimatePresence>
       </div>
 
-      {/* Action buttons */}
-      <div className="flex items-center justify-center gap-4 mt-5 flex-shrink-0">
+      {/* Action buttons — right below the card, no gap */}
+      <div className="flex items-center justify-center gap-5 pt-4 pb-2 flex-shrink-0">
         {/* Skip */}
-        <button
-          id="skip-btn"
-          onClick={() => handleButtonSwipe('left')}
-          disabled={applying}
-          className="group w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 disabled:opacity-40"
-          style={{ background: 'rgba(239,68,68,0.12)', border: '2px solid rgba(239,68,68,0.3)', boxShadow: '0 4px 20px rgba(239,68,68,0.15)' }}
-        >
-          <XCircle className="w-6 h-6 sm:w-7 sm:h-7 text-red-400 group-hover:text-red-300 transition-colors" />
-        </button>
+        <div className="flex flex-col items-center gap-1">
+          <button
+            onClick={() => handleButtonSwipe('left')}
+            disabled={applying}
+            className="group w-14 h-14 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 disabled:opacity-40"
+            style={{ background: 'rgba(239,68,68,0.15)', border: '2px solid rgba(239,68,68,0.5)', boxShadow: '0 4px 20px rgba(239,68,68,0.2)' }}
+          >
+            <XCircle className="w-7 h-7 text-red-400 group-hover:text-red-300 transition-colors" />
+          </button>
+          <span className="text-xs text-red-400/70 font-medium">Skip</span>
+        </div>
 
-        {/* Info */}
-        <button
-          onClick={() => deck[0] && onViewDetails(deck[0])}
-          className="group w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95"
-          style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}
-        >
-          <Briefcase className="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 group-hover:text-white transition-colors" />
-        </button>
+        {/* Details */}
+        <div className="flex flex-col items-center gap-1">
+          <button
+            onClick={() => deck[0] && onViewDetails(deck[0])}
+            className="group w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95"
+            style={{ background: 'rgba(99,102,241,0.2)', border: '2px solid rgba(99,102,241,0.5)', boxShadow: '0 4px 16px rgba(99,102,241,0.2)' }}
+          >
+            <Info className="w-5 h-5 text-indigo-400 group-hover:text-indigo-300 transition-colors" />
+          </button>
+          <span className="text-xs text-indigo-400/70 font-medium">Details</span>
+        </div>
 
         {/* Apply */}
-        <button
-          id="apply-btn"
-          onClick={() => handleButtonSwipe('right')}
-          disabled={applying}
-          className="group w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 disabled:opacity-40"
-          style={{ background: 'rgba(16,185,129,0.12)', border: '2px solid rgba(16,185,129,0.3)', boxShadow: '0 4px 20px rgba(16,185,129,0.15)' }}
-        >
-          {applying
-            ? <Loader2 className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-400 animate-spin" />
-            : <CheckCircle2 className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-400 group-hover:text-emerald-300 transition-colors" />
-          }
-        </button>
+        <div className="flex flex-col items-center gap-1">
+          <button
+            onClick={() => handleButtonSwipe('right')}
+            disabled={applying}
+            className="group w-14 h-14 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 disabled:opacity-40"
+            style={{ background: 'rgba(16,185,129,0.15)', border: '2px solid rgba(16,185,129,0.5)', boxShadow: '0 4px 20px rgba(16,185,129,0.2)' }}
+          >
+            {applying
+              ? <Loader2 className="w-7 h-7 text-emerald-400 animate-spin" />
+              : <CheckCircle2 className="w-7 h-7 text-emerald-400 group-hover:text-emerald-300 transition-colors" />
+            }
+          </button>
+          <span className="text-xs text-emerald-400/70 font-medium">Apply</span>
+        </div>
       </div>
-
-      <p className="text-center text-xs text-slate-700 mt-2 flex-shrink-0">
-        Drag · Buttons · Arrow keys
-      </p>
     </div>
   )
 }
