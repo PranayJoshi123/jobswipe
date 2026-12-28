@@ -99,7 +99,9 @@ export default function JobDetailsModal({ job, onClose, onApply, onSkip }: JobDe
         }),
       })
       const data = await res.json()
-      setTailorResult(data)
+      if (data.tailoredResume) {
+        setTailorResult(data)
+      }
     } finally {
       setTailoring(false)
     }

@@ -53,6 +53,7 @@ function SwipeCard({ job, isTop, stackIndex, onSwipe }: CardProps) {
         rotate: isTop ? rotate : 0,
         originX: 0.5,
         originY: 1,
+        touchAction: isTop ? 'none' : 'auto',
       }}
       animate={isTop ? {} : { scale: bgScale, y: bgY }}
       transition={{ type: 'spring', stiffness: 300, damping: 25 }}

@@ -90,8 +90,8 @@ export default function JobCard({ job, isBackground = false }: JobCardProps) {
         style={{ background: 'linear-gradient(90deg, #7c3aed, #4f46e5, #0891b2)' }}
       />
 
-      {/* Scrollable content area */}
-      <div className="flex-1 overflow-y-auto overscroll-contain pt-1">
+      {/* Content area — no overflow-y-auto so touch events reach Framer Motion drag handler */}
+      <div className="flex-1 overflow-hidden pt-1">
         <div className="p-5 pb-3">
           {/* Header: logo + ATS badge */}
           <div className="flex items-start justify-between mb-4">

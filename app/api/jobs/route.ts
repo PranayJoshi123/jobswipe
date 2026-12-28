@@ -11,9 +11,13 @@ const DEFAULT_SKILLS = [
   'Hive', 'HDFS', 'Delta Lake', 'Terraform', 'CI/CD',
 ]
 
+const DATA_DIR = process.env.NODE_ENV === 'production'
+  ? '/tmp/jobswipe'
+  : path.join(process.cwd(), 'data')
+
 function getSwipeHistory() {
   try {
-    const f = path.join(process.cwd(), 'data', 'swipes.json')
+    const f = path.join(DATA_DIR, 'swipes.json')
     if (!fs.existsSync(f)) return []
     return JSON.parse(fs.readFileSync(f, 'utf-8'))
   } catch {
