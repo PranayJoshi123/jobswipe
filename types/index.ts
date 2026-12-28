@@ -1,15 +1,8 @@
-export type ATSType = 'workday' | 'greenhouse' | 'lever' | 'ashby' | 'icims' | 'email' | 'other'
+export type ATSType = 'workday' | 'greenhouse' | 'lever' | 'ashby' | 'icims' | 'other'
 export type LocationType = 'remote' | 'hybrid' | 'onsite'
 export type JobType = 'full-time' | 'part-time' | 'contract' | 'internship'
-export type ApplicationStatus = 'applied' | 'interviewing' | 'offered' | 'rejected'
-export type JobSource = 'jsearch' | 'remotive' | 'mock'
-
-export interface Salary {
-  min: number
-  max: number
-  currency: string
-  period: 'yearly' | 'monthly' | 'hourly'
-}
+export type ApplicationStatus = 'started' | 'applied' | 'interviewing' | 'offered' | 'rejected'
+export type JobSource = 'greenhouse' | 'lever' | 'ashby' | 'workday' | 'remotive' | 'jsearch'
 
 export interface Job {
   id: string
@@ -18,18 +11,21 @@ export interface Job {
   companyLogo?: string
   location: string
   locationType: LocationType
-  salary?: Salary
+  salaryText?: string
   jobType: JobType
   description: string
-  requirements: string[]
   skills: string[]
   applyUrl: string
-  applyEmail?: string
+  careersUrl: string
   atsType: ATSType
   postedAt: string
   source: JobSource
-  matchScore?: number
-  recommendedBecause?: string | null
+}
+
+export interface RankedJob extends Job {
+  matchScore: number
+  matchedSkills: string[]
+  recommendedBecause: string | null
 }
 
 export interface UserProfile {
@@ -38,28 +34,35 @@ export interface UserProfile {
   phone: string
   location: string
   currentRole: string
+  currentCompany: string
   yearsOfExperience: number
   skills: string[]
-  resumeText: string
-  linkedinUrl?: string
-  githubUrl?: string
+  linkedinUrl: string
+  githubUrl: string
+}
+
+export interface QuickAnswers {
+  currentCtc: string
+  expectedCtc: string
+  noticePeriod: string
+  relevantExperience: string
+  willingToRelocate: boolean | null
+  pitch: string
 }
 
 export interface Application {
   id: string
   job: Job
-  appliedAt: string
+  createdAt: string
+  appliedAt: string | null
   status: ApplicationStatus
-  tailoredResume?: string
-  coverLetter?: string
-  notes?: string
+  confirmedBy: 'company-site' | 'user' | null
+  coverLetter: string | null
 }
 
 export interface TailorResult {
   tailoredResume: string
   coverLetter: string
-  matchScore: number
   matchingSkills: string[]
   missingSkills: string[]
-  highlights: string[]
 }

@@ -3,7 +3,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'JobSwipe — Find your dream job, one swipe at a time',
-  description: 'Swipe right to auto-apply. Swipe left to skip. AI tailors your resume for every job.',
+  description: 'Real openings matched to your skills. Swipe right to apply, left to skip.',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

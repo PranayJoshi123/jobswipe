@@ -1,300 +1,231 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Zap, User, Briefcase, Code2, ArrowRight, ArrowLeft, CheckCircle2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Briefcase, CheckCircle2, Code2, FileText, Loader2, LogOut, Trash2, Upload, User, Zap } from 'lucide-react'
+import { api, errorText } from '@/lib/api'
+import { SKILLS } from '@/lib/skills'
+import type { UserProfile } from '@/types'
 
-const PRANAY_DEFAULTS = {
-  name: 'Pranay Joshi',
-  email: 'pranayj675@gmail.com',
-  phone: '+91-7678032469',
-  location: 'Mumbai, India',
-  currentRole: 'Senior Data Engineer',
-  yearsOfExperience: 6,
-  linkedinUrl: 'https://linkedin.com/in/pranay-joshi',
-  githubUrl: 'https://github.com/pranay-joshi',
-  skills: [
-    'Scala', 'Python', 'PySpark', 'SQL', 'Spark', 'Kafka', 'Kinesis',
-    'Snowflake', 'Databricks', 'Delta Lake', 'Airflow', 'AWS', 'EMR',
-    'S3', 'Glue', 'Redshift', 'Terraform', 'CI/CD', 'Hive', 'HDFS',
-    'GCP', 'BigQuery',
-  ],
-}
-
-const ALL_SKILLS = [
-  'Scala', 'Python', 'PySpark', 'SQL', 'Java', 'Spark', 'Kafka', 'Kinesis', 'Flink',
-  'Snowflake', 'Databricks', 'Delta Lake', 'dbt', 'Airflow', 'AWS', 'GCP', 'Azure',
-  'EMR', 'S3', 'Glue', 'Athena', 'Redshift', 'BigQuery', 'Lambda', 'Terraform',
-  'Kubernetes', 'Docker', 'CI/CD', 'Jenkins', 'Hive', 'Presto', 'HDFS', 'Hadoop',
-  'DynamoDB', 'MongoDB', 'PostgreSQL', 'MySQL', 'Redis', 'Elasticsearch',
-  'React', 'TypeScript', 'Node.js', 'FastAPI', 'Django', 'Go', 'Rust',
-  'GDPR', 'HIPAA', 'Data Modeling', 'SCD Type 2', 'Star Schema', 'MLflow',
+const STEPS = [
+  { title: 'Who are you?', subtitle: 'Used to fill in your applications', icon: User },
+  { title: 'Your experience', subtitle: 'Add your resume and background', icon: Briefcase },
+  { title: 'Your skills', subtitle: 'Jobs are picked by the skills you select', icon: Code2 },
 ]
 
-function StepIndicator({ step, total }: { step: number; total: number }) {
-  return (
-    <div className="flex items-center gap-2">
-      {Array.from({ length: total }).map((_, i) => (
-        <div
-          key={i}
-          className="rounded-full transition-all duration-300"
-          style={{
-            width: i === step ? 24 : 8,
-            height: 8,
-            background: i <= step ? '#7c3aed' : 'rgba(255,255,255,0.1)',
-          }}
-        />
-      ))}
-    </div>
-  )
-}
+type TextKey = 'name' | 'email' | 'phone' | 'location' | 'currentRole' | 'currentCompany' | 'linkedinUrl' | 'githubUrl'
+const FIELDS: { step: number; key: TextKey; label: string; placeholder: string; type?: string; auto?: string }[] = [
+  { step: 0, key: 'name', label: 'Full name', placeholder: 'Your full name', auto: 'name' },
+  { step: 0, key: 'email', label: 'Email', placeholder: 'you@example.com', type: 'email', auto: 'email' },
+  { step: 0, key: 'phone', label: 'Phone (with country code)', placeholder: '+91 98765 43210', type: 'tel', auto: 'tel' },
+  { step: 0, key: 'location', label: 'Location', placeholder: 'City, Country' },
+  { step: 0, key: 'linkedinUrl', label: 'LinkedIn URL (optional)', placeholder: 'https://linkedin.com/in/…', type: 'url' },
+  { step: 0, key: 'githubUrl', label: 'GitHub URL (optional)', placeholder: 'https://github.com/…', type: 'url' },
+  { step: 1, key: 'currentRole', label: 'Current / most recent role', placeholder: 'e.g. Data Engineer' },
+  { step: 1, key: 'currentCompany', label: 'Current / most recent company (optional)', placeholder: 'Company name' },
+]
 
 export default function OnboardingPage() {
   const router = useRouter()
+  const fileInput = useRef<HTMLInputElement>(null)
   const [step, setStep] = useState(0)
-  const [saving, setSaving] = useState(false)
+  const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [resumeName, setResumeName] = useState<string | null>(null)
+  const [resumeNote, setResumeNote] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [saving, setSaving] = useState('')
+  const [customSkill, setCustomSkill] = useState('')
+  const [error, setError] = useState('')
 
-  const [profile, setProfile] = useState({
-    name: PRANAY_DEFAULTS.name,
-    email: PRANAY_DEFAULTS.email,
-    phone: PRANAY_DEFAULTS.phone,
-    location: PRANAY_DEFAULTS.location,
-    currentRole: PRANAY_DEFAULTS.currentRole,
-    yearsOfExperience: PRANAY_DEFAULTS.yearsOfExperience,
-    linkedinUrl: PRANAY_DEFAULTS.linkedinUrl,
-    githubUrl: PRANAY_DEFAULTS.githubUrl,
-    skills: [...PRANAY_DEFAULTS.skills],
-    resumeText: '',
+  useEffect(() => {
+    api<{ profile: UserProfile; resumeName: string | null }>('/api/profile')
+      .then(d => { setProfile(d.profile); setResumeName(d.resumeName) })
+      .catch(err => setError(errorText(err)))
+  }, [])
+
+  const update = (patch: Partial<UserProfile>) => setProfile(p => p && { ...p, ...patch })
+
+  const toggleSkill = (skill: string) => profile && update({
+    skills: profile.skills.includes(skill) ? profile.skills.filter(s => s !== skill) : [...profile.skills, skill],
   })
 
-  const toggleSkill = (skill: string) => {
-    setProfile(p => ({
-      ...p,
-      skills: p.skills.includes(skill) ? p.skills.filter(s => s !== skill) : [...p.skills, skill],
-    }))
+  const addCustomSkill = () => {
+    const typed = customSkill.trim()
+    if (!typed || !profile) return
+    const skill = SKILLS.find(s => s.toLowerCase() === typed.toLowerCase()) ?? typed
+    if (!profile.skills.some(s => s.toLowerCase() === skill.toLowerCase())) update({ skills: [...profile.skills, skill] })
+    setCustomSkill('')
   }
 
-  const handleSave = async () => {
-    setSaving(true)
+  const uploadResume = async (file: File | undefined) => {
+    if (!file || !profile) return
+    setError('')
+    if (file.size > 4 * 1024 * 1024) return setError('That file is larger than 4 MB.')
+    setUploading(true)
     try {
-      // Save profile
-      await fetch('/api/profile', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(profile),
-      })
-
-      // Trigger job collection
-      await fetch('/api/collect', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: profile.currentRole, location: '' }),
-      })
-
-      router.push('/swipe')
+      const form = new FormData()
+      form.append('resume', file)
+      const r = await api<{ filename: string; readable: boolean; detectedSkills: string[] }>('/api/resume', 'POST', form)
+      setResumeName(r.filename)
+      const added = r.detectedSkills.filter(s => !profile.skills.includes(s))
+      update({ skills: [...profile.skills, ...added] })
+      setResumeNote(!r.readable
+        ? 'Uploaded, but we could not find text in it (it may be a scan), so AI tailoring will not work with this file.'
+        : added.length ? `Found ${added.length} skills in your resume. You can change them in the next step.` : '')
+    } catch (err) {
+      setError(errorText(err))
     } finally {
-      setSaving(false)
+      setUploading(false)
+      if (fileInput.current) fileInput.current.value = ''
     }
   }
 
-  const steps = [
-    {
-      title: 'Who are you?',
-      subtitle: 'Your basic info (pre-filled from your resume)',
-      icon: <User className="w-6 h-6" />,
-    },
-    {
-      title: 'Your experience',
-      subtitle: 'Tell us about your background',
-      icon: <Briefcase className="w-6 h-6" />,
-    },
-    {
-      title: 'Your skills',
-      subtitle: 'Select all technologies you know',
-      icon: <Code2 className="w-6 h-6" />,
-    },
-  ]
+  const removeResume = async () => {
+    await api('/api/resume', 'DELETE')
+    setResumeName(null)
+    setResumeNote('')
+  }
+
+  const next = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    if (step < 2) return setStep(step + 1)
+    if (!profile?.skills.length) return setError('Select at least one skill.')
+    try {
+      setSaving('Saving…')
+      await api('/api/profile', 'POST', profile)
+      setSaving('Collecting live jobs (up to a minute)…')
+      await api('/api/collect', 'POST')
+      router.push('/swipe')
+    } catch (err) {
+      setError(errorText(err))
+      setSaving('')
+    }
+  }
+
+  const leave = async (deleteAccount: boolean) => {
+    if (deleteAccount && !window.confirm('Permanently delete your account, resume and applications?')) return
+    await api(deleteAccount ? '/api/profile' : '/api/auth/logout', deleteAccount ? 'DELETE' : 'POST')
+    // A full page load, so nothing from this account stays in memory.
+    window.location.assign('/')
+  }
+
+  const StepIcon = STEPS[step].icon
 
   return (
-    <div className="min-h-screen mesh-bg flex flex-col items-center justify-center px-4 py-10">
-      {/* Logo */}
-      <div className="flex items-center gap-2 mb-10">
-        <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)' }}>
-          <Zap className="w-5 h-5 text-white" />
+    <div className="min-h-screen mesh-bg flex flex-col items-center px-4 py-8">
+      <div className="w-full max-w-lg flex items-center justify-between mb-6">
+        <div className="flex items-center gap-2">
+          <span className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)' }}>
+            <Zap className="w-5 h-5 text-white" />
+          </span>
+          <span className="text-lg font-bold text-white">JobSwipe</span>
         </div>
-        <span className="text-lg font-bold text-white">JobSwipe</span>
+        <button onClick={() => leave(false)} className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-white">
+          <LogOut className="w-4 h-4" /> Log out
+        </button>
       </div>
 
-      {/* Card */}
-      <div
-        className="w-full max-w-lg rounded-3xl p-8"
-        style={{
-          background: 'linear-gradient(145deg, #111827, #0f172a)',
-          border: '1px solid rgba(255,255,255,0.08)',
-          boxShadow: '0 25px 50px rgba(0,0,0,0.5)',
-        }}
-      >
-        {/* Top accent */}
-        <div className="h-1 rounded-full mb-6" style={{ background: 'linear-gradient(90deg, #7c3aed, #4f46e5, #0891b2)' }} />
-
-        {/* Header */}
-        <div className="flex items-center gap-3 mb-2">
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: 'rgba(124,58,237,0.2)', color: '#a78bfa' }}>
-            {steps[step].icon}
-          </div>
+      <form onSubmit={next} className="panel w-full max-w-lg rounded-3xl p-6 sm:p-8">
+        <div className="flex items-center gap-3 mb-3">
+          <span className="w-10 h-10 rounded-xl flex items-center justify-center text-violet-400" style={{ background: 'rgba(124,58,237,0.2)' }}>
+            <StepIcon className="w-6 h-6" />
+          </span>
           <div>
-            <h1 className="text-xl font-bold text-white">{steps[step].title}</h1>
-            <p className="text-sm text-slate-400">{steps[step].subtitle}</p>
+            <h1 className="text-xl font-bold text-white">{STEPS[step].title}</h1>
+            <p className="text-sm text-slate-400">{STEPS[step].subtitle}</p>
           </div>
         </div>
-
-        <StepIndicator step={step} total={3} />
-
-        <div className="mt-8 space-y-4">
-          {/* Step 0: Basic info */}
-          {step === 0 && (
-            <>
-              {[
-                { label: 'Full Name', key: 'name', placeholder: 'Your full name' },
-                { label: 'Email', key: 'email', placeholder: 'you@example.com', type: 'email' },
-                { label: 'Phone', key: 'phone', placeholder: '+1 234 567 8900' },
-                { label: 'Location', key: 'location', placeholder: 'City, Country' },
-                { label: 'LinkedIn URL', key: 'linkedinUrl', placeholder: 'https://linkedin.com/in/...' },
-                { label: 'GitHub URL', key: 'githubUrl', placeholder: 'https://github.com/...' },
-              ].map(({ label, key, placeholder, type = 'text' }) => (
-                <div key={key}>
-                  <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">{label}</label>
-                  <input
-                    type={type}
-                    value={(profile as Record<string, unknown>)[key] as string}
-                    onChange={e => setProfile(p => ({ ...p, [key]: e.target.value }))}
-                    placeholder={placeholder}
-                    className="w-full px-4 py-3 rounded-xl text-sm text-white placeholder-slate-600 outline-none transition-all focus:ring-1"
-                    style={{
-                      background: 'rgba(255,255,255,0.05)',
-                      border: '1px solid rgba(255,255,255,0.1)',
-                    }}
-                  />
-                </div>
-              ))}
-            </>
-          )}
-
-          {/* Step 1: Experience */}
-          {step === 1 && (
-            <>
-              <div>
-                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Current / Most Recent Role</label>
-                <input
-                  type="text"
-                  value={profile.currentRole}
-                  onChange={e => setProfile(p => ({ ...p, currentRole: e.target.value }))}
-                  placeholder="e.g. Senior Data Engineer"
-                  className="w-full px-4 py-3 rounded-xl text-sm text-white placeholder-slate-600 outline-none"
-                  style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
-                  Years of Experience: <span className="text-violet-400">{profile.yearsOfExperience} yrs</span>
-                </label>
-                <input
-                  type="range"
-                  min={0}
-                  max={20}
-                  value={profile.yearsOfExperience}
-                  onChange={e => setProfile(p => ({ ...p, yearsOfExperience: parseInt(e.target.value) }))}
-                  className="w-full accent-violet-500"
-                />
-                <div className="flex justify-between text-xs text-slate-600 mt-1">
-                  <span>0</span><span>5</span><span>10</span><span>15</span><span>20+</span>
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Resume / Summary (optional)</label>
-                <textarea
-                  value={profile.resumeText}
-                  onChange={e => setProfile(p => ({ ...p, resumeText: e.target.value }))}
-                  placeholder="Paste your resume text here for better AI tailoring (or leave blank to use our built-in profile)"
-                  rows={6}
-                  className="w-full px-4 py-3 rounded-xl text-sm text-white placeholder-slate-600 outline-none resize-none font-mono"
-                  style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}
-                />
-                <p className="text-xs text-slate-500 mt-1.5">
-                  Your Pranay Joshi resume is pre-loaded. Paste a different one to override.
-                </p>
-              </div>
-            </>
-          )}
-
-          {/* Step 2: Skills */}
-          {step === 2 && (
-            <>
-              <p className="text-sm text-slate-400 mb-4">
-                Selected <span className="font-bold text-violet-400">{profile.skills.length}</span> skills.
-                These are used to calculate job match scores.
-              </p>
-              <div className="flex flex-wrap gap-2 max-h-72 overflow-y-auto pr-1">
-                {ALL_SKILLS.map(skill => {
-                  const selected = profile.skills.includes(skill)
-                  return (
-                    <button
-                      key={skill}
-                      onClick={() => toggleSkill(skill)}
-                      className="text-xs px-3 py-1.5 rounded-lg font-medium transition-all hover:scale-105 active:scale-95"
-                      style={
-                        selected
-                          ? { background: 'rgba(124,58,237,0.3)', color: '#c4b5fd', border: '1px solid rgba(124,58,237,0.5)' }
-                          : { background: 'rgba(255,255,255,0.05)', color: '#94a3b8', border: '1px solid rgba(255,255,255,0.1)' }
-                      }
-                    >
-                      {selected && '✓ '}
-                      {skill}
-                    </button>
-                  )
-                })}
-              </div>
-            </>
-          )}
+        <div className="flex gap-2 mb-7">
+          {STEPS.map((s, i) => (
+            <span key={s.title} className="h-2 rounded-full transition-all" style={{ width: i === step ? 24 : 8, background: i <= step ? '#7c3aed' : 'rgba(255,255,255,0.1)' }} />
+          ))}
         </div>
 
-        {/* Navigation */}
-        <div className="flex gap-3 mt-8">
-          {step > 0 && (
-            <button
-              onClick={() => setStep(s => s - 1)}
-              className="flex items-center gap-2 px-5 py-3 rounded-xl text-slate-300 font-semibold text-sm transition-all hover:bg-white/5 active:scale-95"
-              style={{ border: '1px solid rgba(255,255,255,0.1)' }}
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Back
-            </button>
-          )}
-          <button
-            onClick={step === 2 ? handleSave : () => setStep(s => s + 1)}
-            disabled={saving}
-            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-white font-semibold text-sm transition-all hover:opacity-90 active:scale-95 disabled:opacity-50"
-            style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)' }}
-          >
-            {saving ? (
+        {!profile ? (
+          <div className="flex justify-center py-12">{!error && <Loader2 className="w-6 h-6 text-violet-400 animate-spin" />}</div>
+        ) : (
+          <div className="space-y-4">
+            {step === 1 && (
+              <div>
+                <span className="field-label">Your resume (PDF or Word, up to 4 MB)</span>
+                <input ref={fileInput} type="file" accept=".pdf,.docx" aria-label="Upload resume" className="hidden" onChange={e => uploadResume(e.target.files?.[0])} />
+                {resumeName ? (
+                  <div className="flex items-center gap-3 p-3 rounded-xl" style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.3)' }}>
+                    <FileText className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+                    <a href="/api/resume" className="text-sm text-white truncate flex-1 hover:underline">{resumeName}</a>
+                    <button type="button" onClick={() => fileInput.current?.click()} disabled={uploading} className="text-xs font-semibold text-violet-400">
+                      {uploading ? 'Uploading…' : 'Replace'}
+                    </button>
+                    <button type="button" onClick={removeResume} aria-label="Remove resume" className="text-slate-400 hover:text-red-400"><Trash2 className="w-4 h-4" /></button>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => fileInput.current?.click()} disabled={uploading}
+                    onDragOver={e => e.preventDefault()}
+                    onDrop={e => { e.preventDefault(); uploadResume(e.dataTransfer.files[0]) }}
+                    className="w-full flex flex-col items-center gap-2 py-7 rounded-xl text-slate-300 hover:bg-white/5"
+                    style={{ border: '2px dashed rgba(124,58,237,0.45)' }}>
+                    {uploading ? <Loader2 className="w-6 h-6 text-violet-400 animate-spin" /> : <Upload className="w-6 h-6 text-violet-400" />}
+                    <span className="text-sm font-semibold">{uploading ? 'Uploading…' : 'Upload your resume'}</span>
+                    <span className="text-xs text-slate-500">It is attached when you apply</span>
+                  </button>
+                )}
+                {resumeNote && <p className="text-xs text-slate-400 mt-2">{resumeNote}</p>}
+              </div>
+            )}
+
+            {FIELDS.filter(f => f.step === step).map(f => (
+              <div key={f.key}>
+                <label htmlFor={f.key} className="field-label">{f.label}</label>
+                <input id={f.key} type={f.type ?? 'text'} autoComplete={f.auto ?? 'off'} value={profile[f.key]} placeholder={f.placeholder}
+                  required={!f.label.includes('optional')} onChange={e => update({ [f.key]: e.target.value })} className="input-field" />
+              </div>
+            ))}
+
+            {step === 1 && (
+              <div>
+                <label htmlFor="years" className="field-label">Years of experience: <span className="text-violet-400">{profile.yearsOfExperience}</span></label>
+                <input id="years" type="range" min={0} max={30} value={profile.yearsOfExperience} onChange={e => update({ yearsOfExperience: Number(e.target.value) })} className="w-full accent-violet-500" />
+              </div>
+            )}
+
+            {step === 2 && (
               <>
-                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                Collecting jobs…
-              </>
-            ) : step === 2 ? (
-              <>
-                <CheckCircle2 className="w-4 h-4" />
-                Start Swiping
-              </>
-            ) : (
-              <>
-                Continue
-                <ArrowRight className="w-4 h-4" />
+                <p className="text-sm text-slate-400"><span className="font-bold text-violet-400">{profile.skills.length}</span> selected. You will only see jobs that ask for these.</p>
+                <div className="flex flex-wrap gap-2 max-h-72 overflow-y-auto pr-1">
+                  {[...profile.skills.filter(s => !SKILLS.includes(s)), ...SKILLS].map(skill => {
+                    const on = profile.skills.includes(skill)
+                    return (
+                      <button type="button" key={skill} aria-pressed={on} onClick={() => toggleSkill(skill)} className={`chip ${on ? 'chip-on' : ''}`}>
+                        {on && '✓ '}{skill}
+                      </button>
+                    )
+                  })}
+                </div>
+                <div className="flex gap-2">
+                  <input value={customSkill} onChange={e => setCustomSkill(e.target.value)} aria-label="Add another skill" placeholder="Add another skill" maxLength={40}
+                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCustomSkill() } }} className="input-field" />
+                  <button type="button" onClick={addCustomSkill} className="btn-ghost px-4">Add</button>
+                </div>
               </>
             )}
+          </div>
+        )}
+
+        {error && <p role="alert" className="text-sm text-red-400 mt-4">{error}</p>}
+
+        <div className="flex gap-3 mt-7">
+          {step > 0 && (
+            <button type="button" onClick={() => setStep(step - 1)} disabled={!!saving} className="btn-ghost px-5 py-3"><ArrowLeft className="w-4 h-4" /> Back</button>
+          )}
+          <button type="submit" disabled={!profile || !!saving || uploading} className="btn-primary flex-1 py-3">
+            {saving ? <><Loader2 className="w-4 h-4 animate-spin" />{saving}</>
+              : step === 2 ? <><CheckCircle2 className="w-4 h-4" />Start swiping</>
+              : <>Continue<ArrowRight className="w-4 h-4" /></>}
           </button>
         </div>
-      </div>
+      </form>
+      <button onClick={() => leave(true)} className="mt-6 text-xs text-slate-500 hover:text-red-400">Delete my account and data</button>
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Zap, Sparkles, FileText, Shield, ArrowRight, CheckCircle2 } from 'lucide-react'
+import { Zap, Sparkles, FileText, ArrowRight, CheckCircle2 } from 'lucide-react'
 
 function FloatingCard({ className, style }: { className?: string; style?: React.CSSProperties }) {
   return (
@@ -47,15 +47,15 @@ export default function LandingPage() {
           <span className="text-lg font-bold text-white">JobSwipe</span>
         </div>
         <div className="flex items-center gap-4">
-          <Link href="/applications" className="text-sm text-slate-400 hover:text-white transition-colors hidden sm:block">
-            My Applications
+          <Link href="/login" className="text-sm text-slate-400 hover:text-white transition-colors">
+            Log in
           </Link>
           <Link
-            href="/onboarding"
+            href="/signup"
             className="text-sm font-semibold text-white px-5 py-2.5 rounded-xl transition-all hover:opacity-90 active:scale-95"
             style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)' }}
           >
-            Get Started
+            Sign up
           </Link>
         </div>
       </nav>
@@ -72,7 +72,7 @@ export default function LandingPage() {
           style={{ background: 'rgba(124,58,237,0.15)', border: '1px solid rgba(124,58,237,0.3)', color: '#a78bfa' }}
         >
           <Sparkles className="w-4 h-4" />
-          AI-powered job applications · No more Workday signups
+          Live openings from company career pages
         </div>
 
         {/* Headline */}
@@ -83,14 +83,14 @@ export default function LandingPage() {
         </h1>
 
         <p className="text-base sm:text-lg text-slate-400 max-w-2xl mb-10 leading-relaxed px-4 sm:px-0">
-          Real jobs from LinkedIn, Indeed, Glassdoor and more — in a beautiful swipe interface.
-          Claude AI tailors your resume for every application. Never fill a Workday form again.
+          Real openings matched to your skills. Swipe right and we fill in the company&apos;s own
+          application form with your details and resume. You check it and press submit.
         </p>
 
         {/* CTA */}
         <div className="flex flex-col sm:flex-row items-center gap-4 mb-20">
           <Link
-            href="/onboarding"
+            href="/signup"
             className="group flex items-center gap-2 px-8 py-4 rounded-2xl text-white font-bold text-lg transition-all hover:opacity-90 active:scale-95 shadow-2xl"
             style={{
               background: 'linear-gradient(135deg, #7c3aed, #4f46e5)',
@@ -178,19 +178,19 @@ export default function LandingPage() {
               icon: <Zap className="w-6 h-6" />,
               color: '#f59e0b',
               title: 'Real Jobs, Instantly',
-              desc: 'Jobs pulled hourly from LinkedIn, Indeed, Glassdoor, ZipRecruiter via JSearch API. Always fresh.',
+              desc: 'Pulled straight from the career pages of companies like Stripe, Databricks, Groww and Notion.',
             },
             {
               icon: <Sparkles className="w-6 h-6" />,
               color: '#7c3aed',
               title: 'AI Resume Tailoring',
-              desc: 'Claude rewrites your resume to match each job description. Higher ATS score, more callbacks.',
+              desc: 'Claude rewords your resume and drafts a cover letter for each job, without inventing anything.',
             },
             {
               icon: <FileText className="w-6 h-6" />,
               color: '#10b981',
-              title: 'Skip the Workday Signup',
-              desc: 'Your profile is stored once. We pre-fill ATS forms and guide you through the apply in seconds.',
+              title: 'Stop Retyping Yourself',
+              desc: 'Save your details once. Our browser extension fills application forms and attaches your resume.',
             },
           ].map(f => (
             <div
@@ -216,10 +216,10 @@ export default function LandingPage() {
           style={{ background: 'rgba(17,24,39,0.5)', border: '1px solid rgba(255,255,255,0.07)' }}
         >
           {[
-            'Real jobs from 50+ sources',
-            'AI tailoring per job',
-            'ATS form guide included',
-            'Privacy first — data stays local',
+            'Jobs from 40+ company career pages',
+            'Matched to the skills you pick',
+            'You review before anything is sent',
+            'Delete your data any time',
           ].map(item => (
             <span key={item} className="flex items-center gap-2 text-sm text-slate-400">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
@@ -231,7 +231,7 @@ export default function LandingPage() {
 
       {/* Footer */}
       <footer className="text-center py-8 text-xs text-slate-600">
-        Built with Next.js · Claude AI · JSearch API
+        Built with Next.js and Claude
       </footer>
     </div>
   )

@@ -1,82 +1,73 @@
-import fs from 'fs'
 import path from 'path'
-import type { Job, Application, UserProfile } from '@/types'
+import fs from 'fs'
 
-// On Vercel/serverless, process.cwd() is read-only. Use /tmp for writable ephemeral storage.
-const DATA_DIR = process.env.NODE_ENV === 'production'
-  ? '/tmp/jobswipe'
-  : path.join(process.cwd(), 'data')
+type Row = Record<string, unknown>
+interface Driver {
+  query(sql: string, params?: unknown[]): Promise<{ rows: Row[] }>
+}
 
-function readJson<T>(file: string, fallback: T): T {
-  const p = path.join(DATA_DIR, file)
-  try {
-    if (!fs.existsSync(p)) return fallback
-    return JSON.parse(fs.readFileSync(p, 'utf-8')) as T
-  } catch {
-    return fallback
+export class HttpError extends Error {
+  constructor(public status: number, message: string) {
+    super(message)
   }
 }
 
-function writeJson(file: string, data: unknown): void {
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true })
-  fs.writeFileSync(path.join(DATA_DIR, file), JSON.stringify(data, null, 2))
-}
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id text PRIMARY KEY, email text UNIQUE NOT NULL, password_hash text NOT NULL,
+    profile jsonb NOT NULL, answers jsonb, created_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE TABLE IF NOT EXISTS sessions (
+    token_hash text PRIMARY KEY, user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS auth_attempts (key text NOT NULL, at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE INDEX IF NOT EXISTS auth_attempts_key ON auth_attempts (key, at)`,
+  `CREATE TABLE IF NOT EXISTS resumes (
+    user_id text PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    filename text NOT NULL, mime text NOT NULL, data bytea NOT NULL, content text NOT NULL,
+    uploaded_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE TABLE IF NOT EXISTS jobs (
+    id text PRIMARY KEY, source_key text NOT NULL, meta jsonb NOT NULL, description text NOT NULL,
+    seen_at timestamptz NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS jobs_source ON jobs (source_key)`,
+  `CREATE TABLE IF NOT EXISTS sources (
+    key text PRIMARY KEY, started_at timestamptz, fetched_at timestamptz, job_count int, error text)`,
+  `CREATE TABLE IF NOT EXISTS swipes (
+    user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE, job_id text NOT NULL,
+    action text NOT NULL, skills jsonb NOT NULL, company text NOT NULL,
+    at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (user_id, job_id))`,
+  `CREATE TABLE IF NOT EXISTS applications (
+    id text PRIMARY KEY, user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    job jsonb NOT NULL, status text NOT NULL, confirmed_by text, confirm_token text NOT NULL,
+    cover_letter text, created_at timestamptz NOT NULL DEFAULT now(), applied_at timestamptz)`,
+  `CREATE INDEX IF NOT EXISTS applications_user ON applications (user_id, created_at)`,
+]
 
-// Jobs
-export function getJobs(): Job[] {
-  return readJson<Job[]>('jobs.json', [])
-}
-
-export function saveJobs(jobs: Job[]): void {
-  writeJson('jobs.json', jobs)
-}
-
-export function upsertJobs(newJobs: Job[]): void {
-  const existing = getJobs()
-  const existingIds = new Set(existing.map(j => j.id))
-  const merged = [...existing, ...newJobs.filter(j => !existingIds.has(j.id))]
-  saveJobs(merged)
-}
-
-// Applications
-export function getApplications(): Application[] {
-  return readJson<Application[]>('applications.json', [])
-}
-
-export function saveApplication(app: Application): void {
-  const apps = getApplications()
-  const idx = apps.findIndex(a => a.id === app.id)
-  if (idx >= 0) apps[idx] = app
-  else apps.unshift(app)
-  writeJson('applications.json', apps)
-}
-
-export function updateApplicationStatus(id: string, status: Application['status']): void {
-  const apps = getApplications()
-  const app = apps.find(a => a.id === id)
-  if (app) {
-    app.status = status
-    writeJson('applications.json', apps)
+async function connect(): Promise<Driver> {
+  const url = process.env.DATABASE_URL
+  let driver: Driver
+  if (url) {
+    const { Pool } = await import('pg')
+    driver = new Pool({ connectionString: url, max: 5 })
+  } else if (process.env.VERCEL) {
+    throw new HttpError(503, 'Accounts are not available yet: this deployment has no database configured.')
+  } else {
+    const { PGlite } = await import('@electric-sql/pglite')
+    const dir = path.join(process.cwd(), 'data', 'pg')
+    fs.mkdirSync(dir, { recursive: true })
+    driver = await PGlite.create(dir)
   }
+  for (const statement of SCHEMA) await driver.query(statement)
+  return driver
 }
 
-// Profile
-export function getProfile(): UserProfile | null {
-  return readJson<UserProfile | null>('profile.json', null)
-}
+// Stored on globalThis so dev hot reloads don't open the local database twice.
+const store = globalThis as unknown as { jobswipeDb?: Promise<Driver> }
 
-export function saveProfile(profile: UserProfile): void {
-  writeJson('profile.json', profile)
-}
-
-// Swipes (to avoid showing already-swiped jobs)
-export function getSwipedIds(): Set<string> {
-  const swipes = readJson<{ jobId: string; action: string }[]>('swipes.json', [])
-  return new Set(swipes.map(s => s.jobId))
-}
-
-export function recordSwipe(jobId: string, action: 'skip' | 'apply'): void {
-  const swipes = readJson<{ jobId: string; action: string; timestamp: string }[]>('swipes.json', [])
-  swipes.push({ jobId, action, timestamp: new Date().toISOString() })
-  writeJson('swipes.json', swipes)
+export async function query<T = Row>(sql: string, params: unknown[] = []): Promise<T[]> {
+  if (!store.jobswipeDb) {
+    store.jobswipeDb = connect()
+    store.jobswipeDb.catch(() => { store.jobswipeDb = undefined })
+  }
+  const db = await store.jobswipeDb
+  return (await db.query(sql, params)).rows as T[]
 }

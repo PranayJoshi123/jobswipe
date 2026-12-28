@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "JobSwipe Apply",
+  "version": "1.0.0",
+  "description": "Fills in job application forms with your JobSwipe profile after you swipe right.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://jobswipe-weld.vercel.app/*", "http://localhost:3000/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://jobswipe-weld.vercel.app/*", "http://localhost:3000/*"],
+      "js": ["site.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://job-boards.greenhouse.io/*", "https://boards.greenhouse.io/*",
+        "https://jobs.lever.co/*", "https://jobs.ashbyhq.com/*", "https://*.myworkdayjobs.com/*"
+      ],
+      "js": ["fill.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -1,21 +1,17 @@
-import { NextResponse } from 'next/server'
-import { getQuickAnswers, saveQuickAnswers } from '@/lib/quickAnswers'
+import { requireUser } from '@/lib/auth'
+import { query } from '@/lib/db'
+import { handle, readJson } from '@/lib/http'
+import type { QuickAnswers } from '@/types'
 
-export async function GET() {
-  try {
-    const answers = getQuickAnswers()
-    return NextResponse.json(answers)
-  } catch (error) {
-    return NextResponse.json({ error: String(error) }, { status: 500 })
+export const POST = (request: Request) => handle(async () => {
+  const user = await requireUser()
+  const b = await readJson(request)
+  const text = (v: unknown) => String(v ?? '').trim().slice(0, 300)
+  const answers: QuickAnswers = {
+    currentCtc: text(b.currentCtc), expectedCtc: text(b.expectedCtc), noticePeriod: text(b.noticePeriod),
+    relevantExperience: text(b.relevantExperience), pitch: text(b.pitch),
+    willingToRelocate: typeof b.willingToRelocate === 'boolean' ? b.willingToRelocate : null,
   }
-}
-
-export async function POST(request: Request) {
-  try {
-    const body = await request.json()
-    saveQuickAnswers(body)
-    return NextResponse.json({ success: true })
-  } catch (error) {
-    return NextResponse.json({ error: String(error) }, { status: 500 })
-  }
-}
+  await query('UPDATE users SET answers = $2::jsonb WHERE id = $1', [user.id, JSON.stringify(answers)])
+  return Response.json({ answers })
+})

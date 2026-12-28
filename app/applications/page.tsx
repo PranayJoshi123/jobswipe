@@ -3,9 +3,12 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Zap, ArrowLeft, ExternalLink, ChevronRight, Briefcase, Calendar, Clock } from 'lucide-react'
+import { api } from '@/lib/api'
+import { sendToExtension } from '@/lib/extension'
 import type { Application, ApplicationStatus } from '@/types'
 
 const COLUMNS: { key: ApplicationStatus; label: string; color: string; bg: string }[] = [
+  { key: 'started', label: 'To finish', color: '#38bdf8', bg: 'rgba(56,189,248,0.1)' },
   { key: 'applied', label: 'Applied', color: '#7c3aed', bg: 'rgba(124,58,237,0.12)' },
   { key: 'interviewing', label: 'Interviewing', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)' },
   { key: 'offered', label: 'Offered', color: '#10b981', bg: 'rgba(16,185,129,0.12)' },
@@ -49,16 +52,22 @@ function ApplicationCard({
 
         <div className="flex items-center gap-2 mb-3">
           <Calendar className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
-          <span className="text-xs text-slate-500">Applied {formatDate(app.appliedAt)}</span>
-          {app.tailoredResume && (
-            <span
-              className="ml-auto text-xs px-2 py-0.5 rounded-full font-medium"
-              style={{ background: 'rgba(124,58,237,0.2)', color: '#a78bfa' }}
-            >
-              AI tailored
+          <span className="text-xs text-slate-500">{app.appliedAt ? `Applied ${formatDate(app.appliedAt)}` : `Started ${formatDate(app.createdAt)}, not submitted yet`}</span>
+          {app.confirmedBy && (
+            <span className="ml-auto text-xs text-right" style={{ color: app.confirmedBy === 'company-site' ? '#34d399' : '#94a3b8' }}>
+              {app.confirmedBy === 'company-site' ? '✓ Confirmed by company site' : 'Marked by you'}
             </span>
           )}
         </div>
+
+        {app.status === 'started' && (
+          <button
+            onClick={async () => { if (!await sendToExtension(app.id)) window.open(app.job.applyUrl, '_blank', 'noopener') }}
+            className="btn-primary w-full py-2 mb-3"
+          >
+            <ExternalLink className="w-3.5 h-3.5" /> Finish application
+          </button>
+        )}
 
         {/* Status selector */}
         <div className="flex gap-1.5 flex-wrap">
@@ -108,13 +117,13 @@ function ApplicationCard({
             </div>
           )}
           <a
-            href={app.job.applyUrl}
+            href={app.job.careersUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors"
           >
             <ExternalLink className="w-3.5 h-3.5" />
-            Open application link
+            View job posting
           </a>
         </div>
       )}
@@ -125,22 +134,18 @@ function ApplicationCard({
 export default function ApplicationsPage() {
   const [applications, setApplications] = useState<Application[]>([])
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState<ApplicationStatus>('applied')
+  const [activeTab, setActiveTab] = useState<ApplicationStatus>('started')
 
   useEffect(() => {
-    fetch('/api/applications')
-      .then(r => r.json())
-      .then(data => { setApplications(Array.isArray(data) ? data : []); setLoading(false) })
-      .catch(() => setLoading(false))
+    const load = () => api<Application[]>('/api/applications').then(setApplications).catch(() => {}).finally(() => setLoading(false))
+    load()
+    window.addEventListener('focus', load)
+    return () => window.removeEventListener('focus', load)
   }, [])
 
   const handleStatusChange = async (id: string, status: ApplicationStatus) => {
-    setApplications(prev => prev.map(a => a.id === id ? { ...a, status } : a))
-    await fetch('/api/applications', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, status }),
-    })
+    await api('/api/applications', 'PATCH', { id, status })
+    setApplications(await api<Application[]>('/api/applications'))
   }
 
   const byStatus = (status: ApplicationStatus) => applications.filter(a => a.status === status)
@@ -166,7 +171,7 @@ export default function ApplicationsPage() {
 
       <div className="flex-1 p-4 max-w-6xl mx-auto w-full">
         {/* Summary stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
           {COLUMNS.map(col => (
             <div
               key={col.key}
@@ -182,7 +187,7 @@ export default function ApplicationsPage() {
         </div>
 
         {/* Mobile tab selector */}
-        <div className="flex gap-2 mb-4 sm:hidden overflow-x-auto pb-1">
+        <div className="flex gap-2 mb-4 lg:hidden overflow-x-auto pb-1">
           {COLUMNS.map(col => (
             <button
               key={col.key}
@@ -227,7 +232,7 @@ export default function ApplicationsPage() {
         ) : (
           <>
             {/* Desktop kanban */}
-            <div className="hidden sm:grid grid-cols-4 gap-4">
+            <div className="hidden lg:grid grid-cols-5 gap-4">
               {COLUMNS.map(col => (
                 <div key={col.key}>
                   <div className="flex items-center gap-2 mb-3">
@@ -257,13 +262,13 @@ export default function ApplicationsPage() {
             </div>
 
             {/* Mobile list */}
-            <div className="sm:hidden space-y-3">
+            <div className="lg:hidden space-y-3">
               {byStatus(activeTab).map(app => (
                 <ApplicationCard key={app.id} app={app} onStatusChange={handleStatusChange} />
               ))}
               {byStatus(activeTab).length === 0 && (
                 <div className="text-center py-12 text-slate-500 text-sm">
-                  No {activeTab} applications
+                  Nothing here yet
                 </div>
               )}
             </div>
