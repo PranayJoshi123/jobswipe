@@ -50,6 +50,6 @@ export async function collectJobs(profile: UserProfile): Promise<number> {
       total += count
     }
   }
-  await Promise.all([drain(workday), ...Array.from({ length: LANES }, () => drain(others))])
+  await Promise.all([...workday.map(s => drain([s])), ...Array.from({ length: LANES }, () => drain(others))])
   return total
 }

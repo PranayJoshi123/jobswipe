@@ -15,13 +15,14 @@ const LEVER: Record<string, string> = {
 const ASHBY: Record<string, string> = {
   snowflake: 'Snowflake', notion: 'Notion', ramp: 'Ramp', linear: 'Linear', cohere: 'Cohere', supabase: 'Supabase',
 }
-// Most Workday sites put a bot challenge in front of server requests, which we respect. These two accept them;
+// Most Workday sites put a bot challenge in front of server requests, which we respect. These three accept them;
 // openings at other Workday employers come through JSearch.
 const WORKDAY: [tenant: string, host: string, site: string, name: string][] = [
   ['salesforce', 'wd12', 'External_Career_Site', 'Salesforce'],
   ['capitalone', 'wd12', 'Capital_One', 'Capital One'],
+  ['expedia', 'wd108', 'search', 'Expedia Group'],
 ]
-const WORKDAY_JOBS_PER_COMPANY = 15
+const WORKDAY_JOBS_PER_COMPANY = 20
 const WORKDAY_DELAY_MS = 200
 
 export interface Source {
@@ -138,17 +139,22 @@ async function ashby(board: string, company: string): Promise<Job[]> {
   })
 }
 
-async function workday([tenant, host, site, company]: typeof WORKDAY[number], search: string): Promise<Job[]> {
+async function workday([tenant, host, site, company]: typeof WORKDAY[number], search: string, country: string): Promise<Job[]> {
   const origin = `https://${tenant}.${host}.myworkdayjobs.com`
   const api = `${origin}/wday/cxs/${tenant}/${site}`
-  const list = await getJson<{ jobPostings: Raw[] }>(`${api}/jobs`, {
+  const find = async (searchText: string) => (await getJson<{ jobPostings: Raw[] }>(`${api}/jobs`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ appliedFacets: {}, limit: 20, offset: 0, searchText: search }),
-  })
+    body: JSON.stringify({ appliedFacets: {}, limit: 20, offset: 0, searchText }),
+  })).jobPostings.filter(p => p.externalPath)
   const words = search.split(' ')
   const relevance = (p: Raw) => words.filter(w => String(p.title).toLowerCase().includes(w)).length
-  const best = list.jobPostings.filter(p => p.externalPath).sort((x, y) => relevance(y) - relevance(x)).slice(0, WORKDAY_JOBS_PER_COMPANY)
+  const byRelevance = (x: Raw, y: Raw) => relevance(y) - relevance(x)
+  // General results are mostly US openings, so ones in the user's country get up to half the places.
+  const nearby = country ? (await find(`${search} ${country}`)).sort(byRelevance).slice(0, WORKDAY_JOBS_PER_COMPANY / 2) : []
+  const taken = new Set(nearby.map(p => p.externalPath))
+  const anywhere = (await find(search)).filter(p => !taken.has(p.externalPath)).sort(byRelevance)
+  const best = [...nearby, ...anywhere].slice(0, WORKDAY_JOBS_PER_COMPANY)
 
   const jobs: Job[] = []
   for (const p of best) {
@@ -210,11 +216,12 @@ export function sourcesFor(role: string, skills: string[], location: string): So
   const search = searchTerm(role, skills)
   const rapidKey = process.env.RAPIDAPI_KEY
   const place = location.toLowerCase().slice(0, 60)
+  const country = place.includes(',') ? place.split(',').pop()!.trim() : ''
   return [
     ...Object.entries(GREENHOUSE).map(([b, n]) => ({ key: `greenhouse:${b}`, fetch: () => greenhouse(b, n) })),
     ...Object.entries(LEVER).map(([b, n]) => ({ key: `lever:${b}`, fetch: () => lever(b, n) })),
     ...Object.entries(ASHBY).map(([b, n]) => ({ key: `ashby:${b}`, fetch: () => ashby(b, n) })),
-    ...WORKDAY.map(w => ({ key: `workday:${w[0]}:${search}`, fetch: () => workday(w, search) })),
+    ...WORKDAY.map(w => ({ key: `workday:${w[0]}:${search}:${country}`, fetch: () => workday(w, search, country) })),
     { key: 'remotive', fetch: remotive },
     // RapidAPI keys are 50 characters; shorter values are the placeholder from .env.example.
     ...(rapidKey && rapidKey.length >= 40 ? [{ key: `jsearch:${search}:${place}`, fetch: () => jsearch(search, location, rapidKey) }] : []),
